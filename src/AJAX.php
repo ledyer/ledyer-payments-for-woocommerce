@@ -159,15 +159,15 @@ class AJAX {
 		}
 
 		$payment_id = $result['orderId'] ?? null;
-		$order->update_meta_data( 'ledyer_payments_payment_id', $payment_id );
-		$order->save();
-
-		$context = array(
+		$context    = array(
 			'function'   => __FUNCTION__,
 			'order_id'   => $order_id,
 			'order_key'  => $order_key,
 			'payment_id' => $payment_id,
 		);
+
+		// If this fails, the request holding the lock is confirming the order, which saves the payment ID itself.
+		Ledyer_Payments()->gateway()->save_payment_id( $order_id, $payment_id, $context );
 		Ledyer_Payments()->logger()->debug( '[AJAX]: Successfully placed order with Ledyer, sending redirect URL to: ' . $redirect_to, $context );
 
 		wp_send_json_success( array( 'location' => $redirect_to ) );

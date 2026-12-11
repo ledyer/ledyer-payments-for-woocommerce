@@ -516,8 +516,6 @@ class Gateway extends \WC_Payment_Gateway {
 	 * @return true|\WP_Error
 	 */
 	public function confirm_order( $order, $context = array() ) {
-		global $wpdb;
-
 		if ( empty( $context ) ) {
 			$context = array(
 				'filter'   => current_filter(),
@@ -525,8 +523,50 @@ class Gateway extends \WC_Payment_Gateway {
 			);
 		}
 
+		return $this->with_order_lock(
+			$order->get_id(),
+			function ( $order ) use ( $context ) {
+				return $this->process_confirmation( $order, $context );
+			},
+			$context
+		);
+	}
+
+	/**
+	 * Save the Ledyer payment ID to the order.
+	 *
+	 * The authorization callback can confirm the order (and save the payment ID) at the same time. Without the lock, both requests would add the meta to their own copy of the order, and it would be saved twice.
+	 *
+	 * @param int    $order_id The WooCommerce order ID.
+	 * @param string $payment_id The Ledyer payment ID.
+	 * @param array  $context The logging context.
+	 * @return true|\WP_Error
+	 */
+	public function save_payment_id( $order_id, $payment_id, $context = array() ) {
+		return $this->with_order_lock(
+			$order_id,
+			function ( $order ) use ( $payment_id ) {
+				$order->update_meta_data( 'ledyer_payments_payment_id', $payment_id );
+				$order->save();
+				return true;
+			},
+			$context
+		);
+	}
+
+	/**
+	 * Run a callback on a freshly loaded order while holding the order's lock, so that only one request at a time changes the order's Ledyer data.
+	 *
+	 * @param int      $order_id The WooCommerce order ID.
+	 * @param callable $callback Receives the reloaded \WC_Order. Its return value is returned.
+	 * @param array    $context The logging context.
+	 * @return mixed|\WP_Error The callback's return value, or WP_Error if the lock or the order could not be obtained.
+	 */
+	private function with_order_lock( $order_id, $callback, $context = array() ) {
+		global $wpdb;
+
 		// A database lock is released by MySQL if the request dies, so it cannot get stuck. Lock names are server-wide, so include the table prefix to keep sites sharing a database server apart.
-		$lock = $wpdb->prefix . 'ledyer_payments_confirm_' . $order->get_id();
+		$lock = $wpdb->prefix . 'ledyer_payments_confirm_' . $order_id;
 		if ( ! $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock, 15 ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			Ledyer_Payments()->logger()->warning( '[CONFIRM]: The order is already being confirmed by another request.', $context );
 			return new \WP_Error( 'confirm_locked', 'The order is already being confirmed by another request.' );
@@ -534,7 +574,6 @@ class Gateway extends \WC_Payment_Gateway {
 
 		try {
 			// Reload the order, since the request holding the lock before us may have changed it.
-			$order_id = $order->get_id();
 			clean_post_cache( $order_id );
 			if ( class_exists( OrderUtil::class ) && method_exists( OrderUtil::class, 'orders_cache_usage_is_enabled' ) && OrderUtil::orders_cache_usage_is_enabled() ) {
 				wc_get_container()->get( OrderCache::class )->remove( $order_id );
@@ -545,7 +584,7 @@ class Gateway extends \WC_Payment_Gateway {
 				return new \WP_Error( 'order_not_found', 'The order no longer exists.' );
 			}
 
-			return $this->process_confirmation( $order, $context );
+			return $callback( $order );
 		} finally {
 			$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}
