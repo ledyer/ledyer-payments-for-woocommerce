@@ -48,7 +48,8 @@ const log = ( message: string, nonce: string, level: "notice" | "error" = "notic
  * Authorize the payment with Ledyer, then create the Ledyer order (or mark it as pending signatory).
  *
  * @returns The URL to redirect the customer to.
- * @throws Error with a customer-facing message if the payment was not completed.
+ * @throws Error with a customer-facing message if the payment was not authorized. Once it is authorized, nothing is
+ * thrown, since a retriable error would invite the customer to pay a second time.
  */
 const authorizeAndCreateOrder = async ( details: Record<string, string> ): Promise<string> => {
     const orderKey = details.ledyer_order_key
@@ -73,27 +74,36 @@ const authorizeAndCreateOrder = async ( details: Record<string, string> ): Promi
     const state = authResponse?.state
     log( `Authorization response for order ${ orderKey }: ${ state }`, logNonce )
 
-    let result
-    if ( "authorized" === state ) {
-        result = await post( settings.createOrder.url, {
-            state,
-            order_key: orderKey,
-            auth_token: authResponse.authorizationToken ?? "",
-            nonce: details.ledyer_create_order_nonce,
-        } )
-    } else if ( "awaitingSignatory" === state ) {
-        result = await post( settings.pending.url, {
-            order_key: orderKey,
-            nonce: details.ledyer_pending_payment_nonce,
-        } )
-    } else {
+    if ( "authorized" !== state && "awaitingSignatory" !== state ) {
         throw new Error( i18n.notAuthorized )
     }
 
+    // The payment is authorized from here on. If the request below fails, send the customer to the thank you page
+    // anyway, where maybe_confirm_order() checks the state with Ledyer and creates the Ledyer order if needed.
+    let result
+    try {
+        result =
+            "authorized" === state
+                ? await post( settings.createOrder.url, {
+                      state,
+                      order_key: orderKey,
+                      auth_token: authResponse.authorizationToken ?? "",
+                      nonce: details.ledyer_create_order_nonce,
+                  } )
+                : await post( settings.pending.url, {
+                      order_key: orderKey,
+                      nonce: details.ledyer_pending_payment_nonce,
+                  } )
+    } catch ( error ) {
+        log( `Request after authorization failed for order ${ orderKey }: ${ String( error ) }`, logNonce, "error" )
+    }
+
     // The create order endpoint returns the order received URL even on failure, since the order is then confirmed (and retried) from the thank you page.
-    const location = result?.data?.location
+    const location = result?.data?.location || details.redirect
+    if ( ! result?.data?.location ) {
+        log( `Missing redirect location for order ${ orderKey }, using the fallback: ${ JSON.stringify( result ) }`, logNonce, "error" )
+    }
     if ( ! location ) {
-        log( `Missing redirect location for order ${ orderKey }: ${ JSON.stringify( result ) }`, logNonce, "error" )
         throw new Error( i18n.genericError )
     }
 

@@ -74,6 +74,30 @@ class CheckoutBlock extends AbstractPaymentMethodType {
 	}
 
 	/**
+	 * Register the block script for the block editor, without the Ledyer SDK, which the editor does not need.
+	 *
+	 * @return array
+	 */
+	public function get_payment_method_script_handles_for_admin() {
+		$asset_path = LEDYER_PAYMENTS_PLUGIN_PATH . '/blocks/build/checkout.asset.php';
+		if ( ! file_exists( $asset_path ) ) {
+			return array();
+		}
+
+		$asset = require $asset_path;
+
+		wp_register_script(
+			self::SCRIPT_HANDLE,
+			plugins_url( 'blocks/build/checkout.js', LEDYER_PAYMENTS_MAIN_FILE ),
+			$asset['dependencies'],
+			$asset['version'],
+			true
+		);
+
+		return array( self::SCRIPT_HANDLE );
+	}
+
+	/**
 	 * The data passed to the block script, available through `getSetting( 'ledyer_payments_data' )`.
 	 *
 	 * @return array
