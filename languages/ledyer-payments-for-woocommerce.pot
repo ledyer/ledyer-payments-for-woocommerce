@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: "
 "https://wordpress.org/support/plugin/ledyer-payments-for-woocommerce\n"
-"POT-Creation-Date: 2026-11-19 13:47:01+00:00\n"
+"POT-Creation-Date: 2026-12-11 14:55:55+00:00\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -28,48 +28,48 @@ msgid ""
 "%1$s within the %2$s directory."
 msgstr ""
 
-#: src/Assets.php:123
+#: src/Assets.php:127
 msgid "Please enter a company number."
 msgstr ""
 
-#: src/Assets.php:124 src/Blocks/CheckoutBlock.php:109 src/Gateway.php:405
+#: src/Assets.php:128 src/Blocks/CheckoutBlock.php:136 src/Gateway.php:445
 msgid "Something went wrong. Please try again or contact the store."
 msgstr ""
 
-#: src/Blocks/CheckoutBlock.php:86 src/Gateway.php:28 src/Gateway.php:29
+#: src/Blocks/CheckoutBlock.php:109 src/Gateway.php:29 src/Gateway.php:30
 msgid "Ledyer Payments"
 msgstr ""
 
-#: src/Blocks/CheckoutBlock.php:101 src/Gateway.php:116 src/Gateway.php:118
-#: src/Gateway.php:168
+#: src/Blocks/CheckoutBlock.php:128 src/Gateway.php:117 src/Gateway.php:119
+#: src/Gateway.php:169
 msgid "Company number"
 msgstr ""
 
-#: src/Blocks/CheckoutBlock.php:102
+#: src/Blocks/CheckoutBlock.php:129
 msgid "Customer reference 1 (optional)"
 msgstr ""
 
-#: src/Blocks/CheckoutBlock.php:103 src/Gateway.php:134
+#: src/Blocks/CheckoutBlock.php:130 src/Gateway.php:135
 msgid "For example, reference code or cost center"
 msgstr ""
 
-#: src/Blocks/CheckoutBlock.php:104
+#: src/Blocks/CheckoutBlock.php:131
 msgid "Customer reference 2 (optional)"
 msgstr ""
 
-#: src/Blocks/CheckoutBlock.php:105 src/Gateway.php:147
+#: src/Blocks/CheckoutBlock.php:132 src/Gateway.php:148
 msgid "For example, purchase order number"
 msgstr ""
 
-#: src/Blocks/CheckoutBlock.php:106 src/Gateway.php:272 src/Gateway.php:377
+#: src/Blocks/CheckoutBlock.php:133 src/Gateway.php:273 src/Gateway.php:417
 msgid "Please enter your company number."
 msgstr ""
 
-#: src/Blocks/CheckoutBlock.php:107
+#: src/Blocks/CheckoutBlock.php:134
 msgid "Pay with Ledyer"
 msgstr ""
 
-#: src/Blocks/CheckoutBlock.php:108
+#: src/Blocks/CheckoutBlock.php:135
 msgid ""
 "The payment was not completed. Please try again or choose another payment "
 "method."
@@ -83,53 +83,53 @@ msgstr ""
 msgid "Failed to schedule callback."
 msgstr ""
 
-#: src/Gateway.php:132
+#: src/Gateway.php:133
 msgid "Reference 1"
 msgstr ""
 
-#: src/Gateway.php:145
+#: src/Gateway.php:146
 msgid "Reference 2"
 msgstr ""
 
-#: src/Gateway.php:174
+#: src/Gateway.php:175
 msgid "Customer reference 1"
 msgstr ""
 
-#: src/Gateway.php:181
+#: src/Gateway.php:182
 msgid "Customer reference 2"
 msgstr ""
 
-#: src/Gateway.php:277 src/Gateway.php:385
+#: src/Gateway.php:278 src/Gateway.php:425
 msgid "Please enter your company name."
 msgstr ""
 
-#: src/Gateway.php:553
+#: src/Gateway.php:593
 #. translators: %s: Error message from Ledyer.
 msgid ""
 "The payment was authorized, but the order could not be created in Ledyer: "
 "%s. Ledyer will retry, but please verify the order in the Ledyer portal."
 msgstr ""
 
-#: src/Gateway.php:573
+#: src/Gateway.php:613
 #. translators: %s: Ledyer order ID.
 msgid "The order was created in Ledyer with Payment ID %s after an earlier failure."
 msgstr ""
 
-#: src/Gateway.php:599 src/Gateway.php:609
+#: src/Gateway.php:639 src/Gateway.php:649
 msgid "Awaiting payment confirmation from Ledyer."
 msgstr ""
 
-#: src/Gateway.php:641
+#: src/Gateway.php:681
 #. translators: %1$s: Ledyer order ID, %2$s: Ledyer note.
 msgid "New session created in Ledyer with Payment ID %1$s. %2$s"
 msgstr ""
 
-#: src/Gateway.php:647
+#: src/Gateway.php:687
 #. translators: %1$s: Ledyer order ID, %2$s: Ledyer note.
 msgid "New pending payment created in Ledyer with Payment ID %1$s. %2$s"
 msgstr ""
 
-#: src/Gateway.php:654
+#: src/Gateway.php:694
 #. translators: %1$s: Ledyer order ID, %2$s: Ledyer note.
 msgid "Payment successfully confirmed in Ledyer with Payment ID %1$s. %2$s"
 msgstr ""
@@ -138,7 +138,7 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: src/Session.php:256
+#: src/Session.php:261
 msgid "Order not found"
 msgstr ""
 
