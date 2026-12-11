@@ -21,9 +21,10 @@ class AJAX {
 	 */
 	public function __construct() {
 		$ajax_events = array(
-			'ledyer_payments_wc_log_js'       => true,
-			'ledyer_payments_create_order'    => true,
-			'ledyer_payments_pending_payment' => true,
+			'ledyer_payments_wc_log_js'        => true,
+			'ledyer_payments_create_order'     => true,
+			'ledyer_payments_pending_payment'  => true,
+			'ledyer_payments_can_make_payment' => true,
 		);
 		foreach ( $ajax_events as $ajax_event => $nopriv ) {
 			add_action( 'wp_ajax_woocommerce_' . $ajax_event, array( $this, $ajax_event ) );
@@ -61,6 +62,39 @@ class AJAX {
 		}
 
 		wp_send_json_success();
+	}
+
+	/**
+	 * Whether Ledyer can be used for the current cart, for the checkout block's canMakePayment().
+	 *
+	 * Like the classic checkout, Ledyer is only offered if the Ledyer session returns payment categories. Creating or
+	 * updating the session here also means it is usually up to date when the order is placed.
+	 *
+	 * @return void
+	 */
+	public static function ledyer_payments_can_make_payment() {
+		check_ajax_referer( 'ledyer_payments_can_make_payment', 'nonce' );
+
+		if ( ! isset( WC()->cart ) || WC()->cart->is_empty() ) {
+			wp_send_json_success( array( 'available' => false ) );
+		}
+
+		WC()->cart->calculate_totals();
+		$session = Ledyer_Payments()->session()->get_session( false, true );
+
+		// Any notice queued while creating the session would otherwise show on the customer's next page.
+		wc_clear_notices();
+
+		$categories = is_wp_error( $session ) || empty( $session ) ? array() : Ledyer_Payments()->session()->get_payment_categories();
+		$categories = apply_filters( 'ledyer_payments_available_payment_categories', $categories );
+
+		wp_send_json_success(
+			array(
+				'available' => ! empty( $categories ) && is_array( $categories ),
+				// The block script compares this with the country it asked for, since the customer's address may not have reached the server yet.
+				'country'   => WC()->customer ? WC()->customer->get_billing_country() : '',
+			)
+		);
 	}
 
 	/**

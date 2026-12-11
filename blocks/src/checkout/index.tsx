@@ -13,7 +13,7 @@ import { VALIDATION_STORE_KEY } from "@woocommerce/block-data"
 import { useDispatch, useSelect } from "@wordpress/data"
 import { decodeEntities } from "@wordpress/html-entities"
 
-import type { LedyerAuthorizeResponse, LedyerSettings, PaymentMethodProps } from "./types"
+import type { CanMakePaymentArgument, LedyerAuthorizeResponse, LedyerSettings, PaymentMethodProps } from "./types"
 
 const settings = getSetting( "ledyer_payments_data", {} ) as LedyerSettings
 const title = decodeEntities( settings.title || "Ledyer Payments" )
@@ -108,6 +108,53 @@ const authorizeAndCreateOrder = async ( details: Record<string, string> ): Promi
     }
 
     return location
+}
+
+/**
+ * The canMakePayment() results, by cart total, currency and billing country. WooCommerce calls canMakePayment() on
+ * every cart or address change, so Ledyer is only asked again when one of these changes.
+ */
+const availability = new Map<string, Promise<boolean>>()
+
+/**
+ * Whether Ledyer can be used for the cart, i.e., whether the Ledyer session has payment categories (like in the
+ * classic checkout). If the check fails, Ledyer is still offered, so a network error never hides it.
+ */
+const canMakePayment = ( { cartTotals, billingAddress }: CanMakePaymentArgument ): Promise<boolean> => {
+    // The block editor has no cart to check.
+    if ( ! settings.canMakePayment?.url ) {
+        return Promise.resolve( true )
+    }
+
+    const country = billingAddress?.country ?? ""
+    const key = [ cartTotals?.total_price, cartTotals?.currency_code, country ].join( "|" )
+    const cached = availability.get( key )
+    if ( cached ) {
+        return cached
+    }
+
+    const result = post( settings.canMakePayment.url, { nonce: settings.canMakePayment.nonce } )
+        .then( ( response ) => {
+            if ( ! response?.success ) {
+                availability.delete( key )
+                return true
+            }
+
+            // The customer's address may not have been saved on the server yet. Do not cache an answer for another
+            // country: WooCommerce calls canMakePayment() again once the address is saved.
+            if ( response.data?.country !== country ) {
+                availability.delete( key )
+            }
+
+            return Boolean( response.data?.available )
+        } )
+        .catch( () => {
+            availability.delete( key )
+            return true
+        } )
+
+    availability.set( key, result )
+    return result
 }
 
 const TextField = ( {
@@ -324,7 +371,7 @@ registerPaymentMethod( {
     label: <Label { ...( {} as PaymentMethodProps ) } />,
     content: <Content { ...( {} as PaymentMethodProps ) } />,
     edit: <Edit />,
-    canMakePayment: () => true,
+    canMakePayment,
     ariaLabel: title,
     placeOrderButtonLabel: i18n.placeOrder,
     supports: {

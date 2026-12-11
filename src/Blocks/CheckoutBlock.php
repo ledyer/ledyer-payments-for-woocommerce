@@ -107,21 +107,25 @@ class CheckoutBlock extends AbstractPaymentMethodType {
 
 		// The Ledyer session is not created here, since this data is also output on the cart block and in the editor. It is created (or updated) in Gateway::process_payment() when the order is placed.
 		return array(
-			'title'       => $this->get_setting( 'title', __( 'Ledyer Payments', 'ledyer-payments-for-woocommerce' ) ),
-			'description' => $this->get_setting( 'redirect_description', '' ),
-			'iconUrl'     => plugins_url( 'src/assets/img/ledyer-darkgray.svg', LEDYER_PAYMENTS_MAIN_FILE ),
-			'features'    => $gateway ? array_values( $gateway->supports ) : array( 'products' ),
-			'logToFile'   => array(
+			'title'          => $this->get_setting( 'title', __( 'Ledyer Payments', 'ledyer-payments-for-woocommerce' ) ),
+			'description'    => $this->get_setting( 'redirect_description', '' ),
+			'iconUrl'        => plugins_url( 'src/assets/img/ledyer-darkgray.svg', LEDYER_PAYMENTS_MAIN_FILE ),
+			'features'       => $gateway ? array_values( $gateway->supports ) : array( 'products' ),
+			'logToFile'      => array(
 				'url'   => \WC_AJAX::get_endpoint( 'ledyer_payments_wc_log_js' ),
 				'nonce' => wp_create_nonce( 'ledyer_payments_wc_log_js' ),
 			),
-			'createOrder' => array(
+			'createOrder'    => array(
 				'url' => \WC_AJAX::get_endpoint( 'ledyer_payments_create_order' ),
 			),
-			'pending'     => array(
+			'pending'        => array(
 				'url' => \WC_AJAX::get_endpoint( 'ledyer_payments_pending_payment' ),
 			),
-			'i18n'        => array(
+			'canMakePayment' => array(
+				'url'   => \WC_AJAX::get_endpoint( 'ledyer_payments_can_make_payment' ),
+				'nonce' => wp_create_nonce( 'ledyer_payments_can_make_payment' ),
+			),
+			'i18n'           => array(
 				'companyNumber'        => __( 'Company number', 'ledyer-payments-for-woocommerce' ),
 				'reference1'           => __( 'Customer reference 1 (optional)', 'ledyer-payments-for-woocommerce' ),
 				'reference1Help'       => __( 'For example, reference code or cost center', 'ledyer-payments-for-woocommerce' ),

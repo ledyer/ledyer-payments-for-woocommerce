@@ -11,6 +11,7 @@ export interface LedyerSettings {
     logToFile: { url: string; nonce: string }
     createOrder: { url: string }
     pending: { url: string }
+    canMakePayment: { url: string; nonce: string }
     i18n: Record<
         | "companyNumber"
         | "reference1"
@@ -62,4 +63,12 @@ declare global {
             }
         }
     }
+}
+
+/**
+ * The subset of the argument that WooCommerce passes to canMakePayment() that this integration uses.
+ */
+export interface CanMakePaymentArgument {
+    cartTotals?: { total_price?: string; currency_code?: string }
+    billingAddress?: { country?: string }
 }
