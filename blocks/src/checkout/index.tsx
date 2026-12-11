@@ -6,9 +6,11 @@
  * 2. The Store API creates the order and calls Gateway::process_payment(), which updates the Ledyer session and returns the customer data.
  * 3. On checkout success, the Ledyer SDK authorizes the payment, and the existing AJAX endpoints create the Ledyer order or mark it as pending.
  */
-import React, { useEffect, useRef, useState } from "react"
+import { createElement, Fragment, useEffect, useRef, useState } from "@wordpress/element"
 import { registerPaymentMethod } from "@woocommerce/blocks-registry"
 import { getSetting } from "@woocommerce/settings"
+import { VALIDATION_STORE_KEY } from "@woocommerce/block-data"
+import { useDispatch, useSelect } from "@wordpress/data"
 import { decodeEntities } from "@wordpress/html-entities"
 
 import type { LedyerAuthorizeResponse, LedyerSettings, PaymentMethodProps } from "./types"
@@ -209,54 +211,85 @@ const Content = ( props: PaymentMethodProps ) => {
     const { onCheckoutSuccess } = eventRegistration
 
     const [ values, setValues ] = useState<Record<string, string>>( emptyValues )
-    const [ error, setError ] = useState( "" )
+    const companyNumber = values[ FIELD_COMPANY_NUMBER ].trim()
 
-    // The event handlers are registered once, so read the latest field values through a ref.
+    // The company number is validated through the WooCommerce validation store. While it has an error, the checkout
+    // block shows it and stops the order before payment setup runs. A hidden error blocks the order but is not shown
+    // until the customer tries to place the order or has edited the field.
+    const { setValidationErrors, clearValidationError } = useDispatch( VALIDATION_STORE_KEY )
+    const validationError = useSelect(
+        ( select ) => select( VALIDATION_STORE_KEY ).getValidationError( FIELD_COMPANY_NUMBER ),
+        [],
+    )
+    const error = validationError && ! validationError.hidden ? validationError.message : ""
+    const isEditedRef = useRef( false )
+
+    // The event handlers are registered once, so read the latest values through refs. emitResponse is a new object on
+    // every render, so it must not be an effect dependency: re-subscribing on every render causes an infinite update loop.
     const valuesRef = useRef( values )
     valuesRef.current = values
+    const emitResponseRef = useRef( emitResponse )
+    emitResponseRef.current = emitResponse
 
     const setValue = ( field: string, value: string ) => {
         setValues( ( current ) => ( { ...current, [ field ]: value } ) )
-        if ( FIELD_COMPANY_NUMBER === field && value.trim() ) {
-            setError( "" )
+        if ( FIELD_COMPANY_NUMBER === field ) {
+            isEditedRef.current = true
         }
     }
 
     useEffect( () => {
+        if ( companyNumber ) {
+            clearValidationError( FIELD_COMPANY_NUMBER )
+        } else {
+            setValidationErrors( {
+                [ FIELD_COMPANY_NUMBER ]: { message: i18n.companyNumberMissing, hidden: ! isEditedRef.current },
+            } )
+        }
+    }, [ companyNumber, setValidationErrors, clearValidationError ] )
+
+    // Remove the error when another payment method is selected, so it does not block that method's checkout.
+    useEffect( () => () => clearValidationError( FIELD_COMPANY_NUMBER ), [ clearValidationError ] )
+
+    useEffect( () => {
         return onPaymentSetup( () => {
+            const { responseTypes } = emitResponseRef.current
             const data = Object.fromEntries(
                 Object.entries( valuesRef.current ).map( ( [ key, value ] ) => [ key, value.trim() ] ),
             )
 
+            // Fallback: the validation store normally stops the order before this runs.
             if ( ! data[ FIELD_COMPANY_NUMBER ] ) {
-                // Shown inline below the field, like WooCommerce's own field validation.
-                setError( i18n.companyNumberMissing )
-                document.getElementById( FIELD_COMPANY_NUMBER )?.focus()
-                return { type: emitResponse.responseTypes.ERROR }
+                return {
+                    type: responseTypes.ERROR,
+                    message: i18n.companyNumberMissing,
+                    messageContext: emitResponseRef.current.noticeContexts.PAYMENTS,
+                }
             }
 
             return {
-                type: emitResponse.responseTypes.SUCCESS,
+                type: responseTypes.SUCCESS,
                 meta: { paymentMethodData: data },
             }
         } )
-    }, [ onPaymentSetup, emitResponse ] )
+    }, [ onPaymentSetup ] )
 
     useEffect( () => {
         return onCheckoutSuccess( async ( { processingResponse } ) => {
+            const { responseTypes, noticeContexts } = emitResponseRef.current
             try {
                 const redirectUrl = await authorizeAndCreateOrder( processingResponse?.paymentDetails ?? {} )
-                return { type: emitResponse.responseTypes.SUCCESS, redirectUrl }
+                return { type: responseTypes.SUCCESS, redirectUrl }
             } catch ( e ) {
                 return {
-                    type: emitResponse.responseTypes.ERROR,
+                    type: responseTypes.ERROR,
                     message: e instanceof Error && e.message ? e.message : i18n.genericError,
-                    messageContext: emitResponse.noticeContexts.PAYMENTS,
+                    messageContext: noticeContexts.PAYMENTS,
                     retry: true,
                 }
             }
         } )
-    }, [ onCheckoutSuccess, emitResponse ] )
+    }, [ onCheckoutSuccess ] )
 
     return <Fields values={ values } setValue={ setValue } error={ error } />
 }
