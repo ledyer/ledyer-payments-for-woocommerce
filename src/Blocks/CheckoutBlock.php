@@ -38,47 +38,36 @@ class CheckoutBlock extends AbstractPaymentMethodType {
 	}
 
 	/**
+	 * The minimum WooCommerce version for the checkout block integration. It uses the @woocommerce/blocks-components package, which was added in WooCommerce 8.5 (Blocks 11.6). The shortcode checkout is not affected.
+	 */
+	const MIN_WC_VERSION = '8.5.0';
+
+	/**
+	 * Whether the WooCommerce version supports the checkout block integration.
+	 *
+	 * @return bool
+	 */
+	public static function is_supported() {
+		return defined( 'WC_VERSION' ) && version_compare( WC_VERSION, self::MIN_WC_VERSION, '>=' );
+	}
+
+	/**
 	 * Whether the payment method is active.
 	 *
 	 * @return bool
 	 */
 	public function is_active() {
-		return wc_string_to_bool( $this->get_setting( 'enabled', 'no' ) );
+		return self::is_supported() && wc_string_to_bool( $this->get_setting( 'enabled', 'no' ) );
 	}
 
 	/**
-	 * Register the block script and return its handle.
+	 * Register the block script, enqueue its stylesheet, and return the script handle.
 	 *
-	 * The Ledyer SDK is registered as a dependency so that it is loaded before the block script is executed.
+	 * The Ledyer SDK is not a dependency, since WooCommerce loads this script on the cart block and in the block editor too. It is enqueued on the checkout block page only (see Assets::enqueue_scripts()).
 	 *
 	 * @return array
 	 */
 	public function get_payment_method_script_handles() {
-		$asset_path = LEDYER_PAYMENTS_PLUGIN_PATH . '/blocks/build/checkout.asset.php';
-		if ( ! file_exists( $asset_path ) ) {
-			return array();
-		}
-
-		$asset = require $asset_path;
-
-		Assets::register_sdk();
-		wp_register_script(
-			self::SCRIPT_HANDLE,
-			plugins_url( 'blocks/build/checkout.js', LEDYER_PAYMENTS_MAIN_FILE ),
-			array_merge( $asset['dependencies'], array( Assets::SDK_HANDLE ) ),
-			$asset['version'],
-			true
-		);
-
-		return array( self::SCRIPT_HANDLE );
-	}
-
-	/**
-	 * Register the block script for the block editor, without the Ledyer SDK, which the editor does not need.
-	 *
-	 * @return array
-	 */
-	public function get_payment_method_script_handles_for_admin() {
 		$asset_path = LEDYER_PAYMENTS_PLUGIN_PATH . '/blocks/build/checkout.asset.php';
 		if ( ! file_exists( $asset_path ) ) {
 			return array();
@@ -93,6 +82,16 @@ class CheckoutBlock extends AbstractPaymentMethodType {
 			$asset['version'],
 			true
 		);
+
+		// WooCommerce also calls this on the cart page, where the payment method is not shown.
+		if ( ! is_cart() ) {
+			wp_enqueue_style(
+				self::SCRIPT_HANDLE,
+				plugins_url( 'src/assets/css/checkout-block.css', LEDYER_PAYMENTS_MAIN_FILE ),
+				array(),
+				LEDYER_PAYMENTS_VERSION
+			);
+		}
 
 		return array( self::SCRIPT_HANDLE );
 	}

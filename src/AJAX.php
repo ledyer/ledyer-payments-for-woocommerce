@@ -87,12 +87,27 @@ class AJAX {
 
 		$categories = is_wp_error( $session ) || empty( $session ) ? array() : Ledyer_Payments()->session()->get_payment_categories();
 		$categories = apply_filters( 'ledyer_payments_available_payment_categories', $categories );
+		$categories = is_array( $categories ) ? $categories : array();
 
 		wp_send_json_success(
 			array(
-				'available' => ! empty( $categories ) && is_array( $categories ),
+				'available'  => ! empty( $categories ),
+				// Shown by the block like in the classic checkout: the label and logo of a single category, or each category's description.
+				'categories' => array_values(
+					array_map(
+						function ( $category ) {
+							return array(
+								'type'        => sanitize_key( $category['type'] ?? '' ),
+								'name'        => wp_strip_all_tags( $category['name'] ?? '' ),
+								'description' => wp_strip_all_tags( $category['description'] ?? '' ),
+								'logo'        => esc_url_raw( $category['assets']['urls']['logo'] ?? '' ),
+							);
+						},
+						$categories
+					)
+				),
 				// The block script compares this with the country it asked for, since the customer's address may not have reached the server yet.
-				'country'   => WC()->customer ? WC()->customer->get_billing_country() : '',
+				'country'    => WC()->customer ? WC()->customer->get_billing_country() : '',
 			)
 		);
 	}

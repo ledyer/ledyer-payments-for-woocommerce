@@ -59,8 +59,12 @@ class Assets {
 			return;
 		}
 
-		// The checkout block loads its own scripts (see Blocks\CheckoutBlock).
+		// The checkout block loads its own script (see Blocks\CheckoutBlock). The SDK is enqueued here rather than as a dependency of that script, since WooCommerce also loads payment method scripts on the cart block, where the SDK is not needed.
 		if ( self::is_checkout_block() ) {
+			if ( Blocks\CheckoutBlock::is_supported() ) {
+				self::register_sdk();
+				wp_enqueue_script( self::SDK_HANDLE );
+			}
 			return;
 		}
 

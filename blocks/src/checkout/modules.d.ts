@@ -1,34 +1,27 @@
 // WooCommerce packages are provided as globals (wc.*) at runtime and have no bundled type declarations.
 declare module "@woocommerce/blocks-registry" {
-    export function registerPaymentMethod( options: Record<string, unknown> ): void
+    export function registerPaymentMethod( options: Record< string, unknown > ): void
 }
 
 declare module "@woocommerce/settings" {
-    export function getSetting<T = unknown>( name: string, fallback?: T ): T
+    export function getSetting< T = unknown >( name: string, fallback?: T ): T
 }
 
-declare module "@woocommerce/block-data" {
-    export const VALIDATION_STORE_KEY: string
-}
+declare module "@woocommerce/blocks-components" {
+    import type { ComponentType } from "react"
 
-declare module "@wordpress/data" {
-    interface ValidationError {
-        message: string
-        hidden: boolean
+    interface TextInputProps {
+        id: string
+        label: string
+        value: string
+        onChange: ( value: string ) => void
+        help?: string
+        required?: boolean
+        disabled?: boolean
     }
 
-    // Only the validation store selectors and actions this integration uses.
-    interface ValidationSelectors {
-        getValidationError( id: string ): ValidationError | undefined
-    }
-
-    interface ValidationActions {
-        setValidationErrors( errors: Record<string, ValidationError> ): void
-        clearValidationError( id: string ): void
-    }
-
-    export function useSelect<T>( mapSelect: ( select: ( store: string ) => ValidationSelectors ) => T, deps?: unknown[] ): T
-    export function useDispatch( store: string ): ValidationActions
+    export const TextInput: ComponentType< TextInputProps >
+    export const ValidatedTextInput: ComponentType< TextInputProps & { errorMessage?: string } >
 }
 
 declare module "@wordpress/html-entities" {

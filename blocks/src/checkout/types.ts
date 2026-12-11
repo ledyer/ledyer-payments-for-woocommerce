@@ -32,24 +32,22 @@ export interface LedyerAuthorizeResponse {
 }
 
 type Unsubscribe = () => void
-type Observer<T> = ( callback: ( data: T ) => unknown ) => Unsubscribe
+type Observer< T > = ( callback: ( data: T ) => unknown ) => Unsubscribe
 
 /**
  * The subset of the props that WooCommerce passes to payment method components that this integration uses.
  */
 export interface PaymentMethodProps {
     eventRegistration: {
-        onPaymentSetup: Observer<void>
-        /** Deprecated alias of onPaymentSetup, used by older WooCommerce versions. */
-        onPaymentProcessing?: Observer<void>
-        onCheckoutSuccess: Observer<{ processingResponse?: { paymentDetails?: Record<string, string> } }>
+        onPaymentSetup: Observer< void >
+        onCheckoutSuccess: Observer< { processingResponse?: { paymentDetails?: Record< string, string > } } >
     }
     emitResponse: {
         responseTypes: { SUCCESS: string; ERROR: string; FAIL: string }
         noticeContexts: { PAYMENTS: string; CHECKOUT: string }
     }
     components: {
-        PaymentMethodLabel: ComponentType<{ text: string }>
+        PaymentMethodLabel: ComponentType< { text: string } >
     }
 }
 
@@ -58,7 +56,10 @@ declare global {
         ledyer?: {
             payments?: {
                 api?: {
-                    authorize: ( args: { customer: Record<string, unknown>; sessionId: string } ) => Promise<LedyerAuthorizeResponse>
+                    authorize: ( args: {
+                        customer: Record< string, unknown >
+                        sessionId: string
+                    } ) => Promise< LedyerAuthorizeResponse >
                 }
             }
         }
@@ -71,4 +72,14 @@ declare global {
 export interface CanMakePaymentArgument {
     cartTotals?: { total_price?: string; currency_code?: string }
     billingAddress?: { country?: string }
+}
+
+/**
+ * A Ledyer payment category, as returned by the ledyer_payments_can_make_payment endpoint.
+ */
+export interface PaymentCategory {
+    type: string
+    name: string
+    description: string
+    logo: string
 }

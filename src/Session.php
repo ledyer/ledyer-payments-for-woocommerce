@@ -82,7 +82,7 @@ class Session {
 			return;
 		}
 
-		// On the checkout block, the session is only created (or updated) when an order is placed with Ledyer (see Gateway::process_payment()). This avoids creating Ledyer sessions for customers who pay with another payment method.
+		// On the checkout block, the session is created (or updated) by the block's availability check (see AJAX::ledyer_payments_can_make_payment()) and when an order is placed with Ledyer (see Gateway::process_payment()), since the page request does not have the customer's latest checkout data.
 		if ( ! $force && Assets::is_checkout_block() ) {
 			return;
 		}

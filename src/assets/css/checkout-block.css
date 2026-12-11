@@ -1,0 +1,30 @@
+/* Ledyer Payments in the WooCommerce Checkout block. */
+.ledyer-payments-block .wc-block-components-text-input {
+	margin-top: 16px;
+}
+
+/* WooCommerce sets line-height: 0 on the input wrapper and does not style the help text, so it would overlap the input. */
+.ledyer-payments-block .wc-block-components-text-input__help {
+	margin: 4px 0 0;
+	font-size: 0.875em;
+	line-height: 1.4;
+	white-space: normal;
+}
+
+.ledyer-payments-block__categories {
+	margin: 0;
+	padding-left: 1.2em;
+}
+
+.ledyer-payments-block__label {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	width: 100%;
+}
+
+.ledyer-payments-block__icon {
+	max-width: 120px;
+	max-height: 25px;
+	margin-inline: 8px;
+}

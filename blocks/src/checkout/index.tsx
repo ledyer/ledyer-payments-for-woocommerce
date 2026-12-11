@@ -8,12 +8,17 @@
  */
 import { createElement, Fragment, useEffect, useRef, useState } from "@wordpress/element"
 import { registerPaymentMethod } from "@woocommerce/blocks-registry"
+import { TextInput, ValidatedTextInput } from "@woocommerce/blocks-components"
 import { getSetting } from "@woocommerce/settings"
-import { VALIDATION_STORE_KEY } from "@woocommerce/block-data"
-import { useDispatch, useSelect } from "@wordpress/data"
 import { decodeEntities } from "@wordpress/html-entities"
 
-import type { CanMakePaymentArgument, LedyerAuthorizeResponse, LedyerSettings, PaymentMethodProps } from "./types"
+import type {
+    CanMakePaymentArgument,
+    LedyerAuthorizeResponse,
+    LedyerSettings,
+    PaymentCategory,
+    PaymentMethodProps,
+} from "./types"
 
 const settings = getSetting( "ledyer_payments_data", {} ) as LedyerSettings
 const title = decodeEntities( settings.title || "Ledyer Payments" )
@@ -27,7 +32,7 @@ const FIELD_REFERENCE_2 = "ledyer_customer_reference_2"
 /**
  * Post form data to a WC AJAX endpoint and return the parsed JSON.
  */
-const post = async ( url: string, data: Record<string, string> ) => {
+const post = async ( url: string, data: Record< string, string > ) => {
     const response = await fetch( url, {
         method: "POST",
         credentials: "same-origin",
@@ -51,7 +56,7 @@ const log = ( message: string, nonce: string, level: "notice" | "error" = "notic
  * @throws Error with a customer-facing message if the payment was not authorized. Once it is authorized, nothing is
  * thrown, since a retriable error would invite the customer to pay a second time.
  */
-const authorizeAndCreateOrder = async ( details: Record<string, string> ): Promise<string> => {
+const authorizeAndCreateOrder = async ( details: Record< string, string > ): Promise< string > => {
     const orderKey = details.ledyer_order_key
     const logNonce = details.ledyer_log_nonce || settings.logToFile.nonce
 
@@ -101,7 +106,11 @@ const authorizeAndCreateOrder = async ( details: Record<string, string> ): Promi
     // The create order endpoint returns the order received URL even on failure, since the order is then confirmed (and retried) from the thank you page.
     const location = result?.data?.location || details.redirect
     if ( ! result?.data?.location ) {
-        log( `Missing redirect location for order ${ orderKey }, using the fallback: ${ JSON.stringify( result ) }`, logNonce, "error" )
+        log(
+            `Missing redirect location for order ${ orderKey }, using the fallback: ${ JSON.stringify( result ) }`,
+            logNonce,
+            "error",
+        )
     }
     if ( ! location ) {
         throw new Error( i18n.genericError )
@@ -111,16 +120,43 @@ const authorizeAndCreateOrder = async ( details: Record<string, string> ): Promi
 }
 
 /**
+ * The payment categories from the last canMakePayment() check, shown like in the classic checkout. Components that
+ * show them subscribe to changes, since the categories can change with the cart or the billing country.
+ */
+let paymentCategories: PaymentCategory[] = []
+const categoryListeners = new Set< () => void >()
+
+const setPaymentCategories = ( categories: PaymentCategory[] ) => {
+    paymentCategories = categories
+    categoryListeners.forEach( ( listener ) => listener() )
+}
+
+const usePaymentCategories = () => {
+    const [ categories, setCategories ] = useState( paymentCategories )
+
+    useEffect( () => {
+        const listener = () => setCategories( paymentCategories )
+        categoryListeners.add( listener )
+        listener()
+        return () => {
+            categoryListeners.delete( listener )
+        }
+    }, [] )
+
+    return categories
+}
+
+/**
  * The canMakePayment() results, by cart total, currency and billing country. WooCommerce calls canMakePayment() on
  * every cart or address change, so Ledyer is only asked again when one of these changes.
  */
-const availability = new Map<string, Promise<boolean>>()
+const availability = new Map< string, Promise< boolean > >()
 
 /**
  * Whether Ledyer can be used for the cart, i.e., whether the Ledyer session has payment categories (like in the
  * classic checkout). If the check fails, Ledyer is still offered, so a network error never hides it.
  */
-const canMakePayment = ( { cartTotals, billingAddress }: CanMakePaymentArgument ): Promise<boolean> => {
+const canMakePayment = ( { cartTotals, billingAddress }: CanMakePaymentArgument ): Promise< boolean > => {
     // The block editor has no cart to check.
     if ( ! settings.canMakePayment?.url ) {
         return Promise.resolve( true )
@@ -146,6 +182,7 @@ const canMakePayment = ( { cartTotals, billingAddress }: CanMakePaymentArgument 
                 availability.delete( key )
             }
 
+            setPaymentCategories( Array.isArray( response.data?.categories ) ? response.data.categories : [] )
             return Boolean( response.data?.available )
         } )
         .catch( () => {
@@ -157,102 +194,6 @@ const canMakePayment = ( { cartTotals, billingAddress }: CanMakePaymentArgument 
     return result
 }
 
-const TextField = ( {
-    id,
-    label,
-    value,
-    onChange,
-    help,
-    error,
-    required = false,
-    disabled = false,
-}: {
-    id: string
-    label: string
-    value: string
-    onChange: ( value: string ) => void
-    help?: string
-    error?: string
-    required?: boolean
-    disabled?: boolean
-} ) => {
-    const classes = [ "wc-block-components-text-input" ]
-    if ( value ) {
-        classes.push( "is-active" )
-    }
-    if ( error ) {
-        classes.push( "has-error" )
-    }
-
-    return (
-        <div className={ classes.join( " " ) } style={ { marginTop: "16px" } }>
-            <input
-                type="text"
-                id={ id }
-                name={ id }
-                value={ value }
-                required={ required }
-                disabled={ disabled }
-                aria-invalid={ error ? "true" : "false" }
-                aria-describedby={ error ? `${ id }-error` : undefined }
-                title={ help }
-                onChange={ ( event ) => onChange( event.target.value ) }
-            />
-            <label htmlFor={ id }>{ label }</label>
-            { error && (
-                <div className="wc-block-components-validation-error" role="alert">
-                    <p id={ `${ id }-error` }>{ error }</p>
-                </div>
-            ) }
-        </div>
-    )
-}
-
-const Fields = ( {
-    values,
-    setValue,
-    error,
-    disabled = false,
-}: {
-    values: Record<string, string>
-    setValue?: ( field: string, value: string ) => void
-    error?: string
-    disabled?: boolean
-} ) => {
-    const onChange = ( field: string ) => ( value: string ) => setValue?.( field, value )
-
-    return (
-        <>
-            { description && <p>{ description }</p> }
-            <TextField
-                id={ FIELD_COMPANY_NUMBER }
-                label={ i18n.companyNumber }
-                value={ values[ FIELD_COMPANY_NUMBER ] }
-                onChange={ onChange( FIELD_COMPANY_NUMBER ) }
-                error={ error }
-                required
-                disabled={ disabled }
-            />
-            <TextField
-                id={ FIELD_REFERENCE_1 }
-                label={ i18n.reference1 }
-                help={ i18n.reference1Help }
-                value={ values[ FIELD_REFERENCE_1 ] }
-                onChange={ onChange( FIELD_REFERENCE_1 ) }
-                disabled={ disabled }
-            />
-            <TextField
-                id={ FIELD_REFERENCE_2 }
-                label={ i18n.reference2 }
-                help={ i18n.reference2Help }
-                value={ values[ FIELD_REFERENCE_2 ] }
-                onChange={ onChange( FIELD_REFERENCE_2 ) }
-                disabled={ disabled }
-            />
-        </>
-    )
-}
-
 const emptyValues = {
     [ FIELD_COMPANY_NUMBER ]: "",
     [ FIELD_REFERENCE_1 ]: "",
@@ -260,26 +201,45 @@ const emptyValues = {
 }
 
 /**
+ * The field values. Kept outside the component, since it unmounts when the customer selects another payment method,
+ * and the values should still be there if they switch back.
+ */
+let savedValues: Record< string, string > = emptyValues
+
+/**
+ * The description, or the payment categories' descriptions if there is more than one, as in the classic checkout.
+ */
+const Description = () => {
+    const categories = usePaymentCategories()
+
+    if ( categories.length > 1 ) {
+        return (
+            <ul className="ledyer-payments-block__categories">
+                { categories.map( ( category ) => (
+                    <li key={ category.type }>
+                        <strong>{ decodeEntities( category.name ) }</strong>
+                        { category.description && <> { decodeEntities( category.description ) }</> }
+                    </li>
+                ) ) }
+            </ul>
+        )
+    }
+
+    const text =
+        1 === categories.length && categories[ 0 ].description
+            ? decodeEntities( categories[ 0 ].description )
+            : description
+    return text ? <p>{ text }</p> : null
+}
+
+/**
  * The payment method content. It is only rendered while Ledyer is the selected payment method, so the event handlers below only run for Ledyer orders.
  */
 const Content = ( props: PaymentMethodProps ) => {
     const { eventRegistration, emitResponse } = props
-    const onPaymentSetup = eventRegistration.onPaymentSetup ?? eventRegistration.onPaymentProcessing
-    const { onCheckoutSuccess } = eventRegistration
+    const { onPaymentSetup, onCheckoutSuccess } = eventRegistration
 
-    const [ values, setValues ] = useState<Record<string, string>>( emptyValues )
-    const companyNumber = values[ FIELD_COMPANY_NUMBER ].trim()
-
-    // The company number is validated through the WooCommerce validation store. While it has an error, the checkout
-    // block shows it and stops the order before payment setup runs. A hidden error blocks the order but is not shown
-    // until the customer tries to place the order or has edited the field.
-    const { setValidationErrors, clearValidationError } = useDispatch( VALIDATION_STORE_KEY )
-    const validationError = useSelect(
-        ( select ) => select( VALIDATION_STORE_KEY ).getValidationError( FIELD_COMPANY_NUMBER ),
-        [],
-    )
-    const error = validationError && ! validationError.hidden ? validationError.message : ""
-    const isEditedRef = useRef( false )
+    const [ values, setValues ] = useState< Record< string, string > >( savedValues )
 
     // The event handlers are registered once, so read the latest values through refs. emitResponse is a new object on
     // every render, so it must not be an effect dependency: re-subscribing on every render causes an infinite update loop.
@@ -288,39 +248,26 @@ const Content = ( props: PaymentMethodProps ) => {
     const emitResponseRef = useRef( emitResponse )
     emitResponseRef.current = emitResponse
 
-    const setValue = ( field: string, value: string ) => {
-        setValues( ( current ) => ( { ...current, [ field ]: value } ) )
-        if ( FIELD_COMPANY_NUMBER === field ) {
-            isEditedRef.current = true
-        }
+    const onChange = ( field: string ) => ( value: string ) => {
+        setValues( ( current ) => {
+            savedValues = { ...current, [ field ]: value }
+            return savedValues
+        } )
     }
 
     useEffect( () => {
-        if ( companyNumber ) {
-            clearValidationError( FIELD_COMPANY_NUMBER )
-        } else {
-            setValidationErrors( {
-                [ FIELD_COMPANY_NUMBER ]: { message: i18n.companyNumberMissing, hidden: ! isEditedRef.current },
-            } )
-        }
-    }, [ companyNumber, setValidationErrors, clearValidationError ] )
-
-    // Remove the error when another payment method is selected, so it does not block that method's checkout.
-    useEffect( () => () => clearValidationError( FIELD_COMPANY_NUMBER ), [ clearValidationError ] )
-
-    useEffect( () => {
         return onPaymentSetup( () => {
-            const { responseTypes } = emitResponseRef.current
+            const { responseTypes, noticeContexts } = emitResponseRef.current
             const data = Object.fromEntries(
                 Object.entries( valuesRef.current ).map( ( [ key, value ] ) => [ key, value.trim() ] ),
             )
 
-            // Fallback: the validation store normally stops the order before this runs.
+            // Fallback: the required field's validation normally stops the order before this runs.
             if ( ! data[ FIELD_COMPANY_NUMBER ] ) {
                 return {
                     type: responseTypes.ERROR,
                     message: i18n.companyNumberMissing,
-                    messageContext: emitResponseRef.current.noticeContexts.PAYMENTS,
+                    messageContext: noticeContexts.PAYMENTS,
                 }
             }
 
@@ -348,20 +295,84 @@ const Content = ( props: PaymentMethodProps ) => {
         } )
     }, [ onCheckoutSuccess ] )
 
-    return <Fields values={ values } setValue={ setValue } error={ error } />
+    // ValidatedTextInput registers the required field in the WooCommerce validation store, which stops the order and
+    // shows the error while it is empty, and removes the error when it unmounts (e.g., another payment method is selected).
+    return (
+        <div className="ledyer-payments-block">
+            <Description />
+            <ValidatedTextInput
+                id={ FIELD_COMPANY_NUMBER }
+                label={ i18n.companyNumber }
+                value={ values[ FIELD_COMPANY_NUMBER ] }
+                onChange={ onChange( FIELD_COMPANY_NUMBER ) }
+                errorMessage={ i18n.companyNumberMissing }
+                required
+            />
+            <TextInput
+                id={ FIELD_REFERENCE_1 }
+                label={ i18n.reference1 }
+                help={ i18n.reference1Help }
+                value={ values[ FIELD_REFERENCE_1 ] }
+                onChange={ onChange( FIELD_REFERENCE_1 ) }
+            />
+            <TextInput
+                id={ FIELD_REFERENCE_2 }
+                label={ i18n.reference2 }
+                help={ i18n.reference2Help }
+                value={ values[ FIELD_REFERENCE_2 ] }
+                onChange={ onChange( FIELD_REFERENCE_2 ) }
+            />
+        </div>
+    )
 }
 
-const Edit = () => <Fields values={ emptyValues } disabled />
+/**
+ * The preview in the block editor. It has no cart, so it shows the settings description and disabled fields.
+ */
+const Edit = () => (
+    <div className="ledyer-payments-block">
+        { description && <p>{ description }</p> }
+        <TextInput
+            id={ FIELD_COMPANY_NUMBER }
+            label={ i18n.companyNumber }
+            value=""
+            onChange={ () => undefined }
+            disabled
+        />
+        <TextInput
+            id={ FIELD_REFERENCE_1 }
+            label={ i18n.reference1 }
+            help={ i18n.reference1Help }
+            value=""
+            onChange={ () => undefined }
+            disabled
+        />
+        <TextInput
+            id={ FIELD_REFERENCE_2 }
+            label={ i18n.reference2 }
+            help={ i18n.reference2Help }
+            value=""
+            onChange={ () => undefined }
+            disabled
+        />
+    </div>
+)
 
+/**
+ * The label. With a single payment category, its name and logo are used, as in the classic checkout.
+ */
 const Label = ( props: PaymentMethodProps ) => {
     const { PaymentMethodLabel } = props.components
+    const categories = usePaymentCategories()
+    const category = 1 === categories.length ? categories[ 0 ] : null
+
+    const text = category?.name ? decodeEntities( category.name ) : title
+    const icon = category?.logo || settings.iconUrl
 
     return (
-        <span style={ { display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" } }>
-            <PaymentMethodLabel text={ title } />
-            { settings.iconUrl && (
-                <img src={ settings.iconUrl } alt="" style={ { maxWidth: "120px", maxHeight: "25px", marginInline: "8px" } } />
-            ) }
+        <span className="ledyer-payments-block__label">
+            <PaymentMethodLabel text={ text } />
+            { icon && <img className="ledyer-payments-block__icon" src={ icon } alt="" /> }
         </span>
     )
 }

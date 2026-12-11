@@ -4,7 +4,7 @@
   "description": "Ledyer Payments for WooCommerce",
   "scripts": {
     "preinstall": "npx only-allow pnpm",
-    "lint": "pnpx wp-prettier src/assets/js --paren-spacing --tab-width 4 --print-width 120 --no-semi --write",
+    "lint": "pnpx wp-prettier src/assets/js blocks/src --paren-spacing --tab-width 4 --print-width 120 --no-semi --write",
     "makepot": "pnpx grunt makepot",
     "cssmin": "pnpx grunt cssmin",
     "build:blocks": "pnpm typecheck && webpack",
