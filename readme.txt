@@ -36,6 +36,9 @@ Yes. The plugin requires an active Ledyer merchant account to function.
 = Is sandbox/test mode supported? =
 Yes. The plugin supports Ledyer’s test environment using sandbox credentials.
 
+= Does it work with the WooCommerce Checkout block? =
+Yes, with WooCommerce 8.5 or later. On older WooCommerce versions, use the classic (shortcode) checkout.
+
 == Screenshots ==
 
 1. Ledyer Payments settings page in WooCommerce admin.

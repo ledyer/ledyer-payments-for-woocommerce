@@ -21,9 +21,10 @@ class AJAX {
 	 */
 	public function __construct() {
 		$ajax_events = array(
-			'ledyer_payments_wc_log_js'       => true,
-			'ledyer_payments_create_order'    => true,
-			'ledyer_payments_pending_payment' => true,
+			'ledyer_payments_wc_log_js'        => true,
+			'ledyer_payments_create_order'     => true,
+			'ledyer_payments_pending_payment'  => true,
+			'ledyer_payments_can_make_payment' => true,
 		);
 		foreach ( $ajax_events as $ajax_event => $nopriv ) {
 			add_action( 'wp_ajax_woocommerce_' . $ajax_event, array( $this, $ajax_event ) );
@@ -61,6 +62,54 @@ class AJAX {
 		}
 
 		wp_send_json_success();
+	}
+
+	/**
+	 * Whether Ledyer can be used for the current cart, for the checkout block's canMakePayment().
+	 *
+	 * Like the classic checkout, Ledyer is only offered if the Ledyer session returns payment categories. Creating or
+	 * updating the session here also means it is usually up to date when the order is placed.
+	 *
+	 * @return void
+	 */
+	public static function ledyer_payments_can_make_payment() {
+		check_ajax_referer( 'ledyer_payments_can_make_payment', 'nonce' );
+
+		if ( ! isset( WC()->cart ) || WC()->cart->is_empty() ) {
+			wp_send_json_success( array( 'available' => false ) );
+		}
+
+		WC()->cart->calculate_totals();
+		$session = Ledyer_Payments()->session()->get_session( false, true );
+
+		// Any notice queued while creating the session would otherwise show on the customer's next page.
+		wc_clear_notices();
+
+		$categories = is_wp_error( $session ) || empty( $session ) ? array() : Ledyer_Payments()->session()->get_payment_categories();
+		$categories = apply_filters( 'ledyer_payments_available_payment_categories', $categories );
+		$categories = is_array( $categories ) ? $categories : array();
+
+		wp_send_json_success(
+			array(
+				'available'  => ! empty( $categories ),
+				// Shown by the block like in the classic checkout: the label and logo of a single category, or each category's description.
+				'categories' => array_values(
+					array_map(
+						function ( $category ) {
+							return array(
+								'type'        => sanitize_key( $category['type'] ?? '' ),
+								'name'        => wp_strip_all_tags( $category['name'] ?? '' ),
+								'description' => wp_strip_all_tags( $category['description'] ?? '' ),
+								'logo'        => esc_url_raw( $category['assets']['urls']['logo'] ?? '' ),
+							);
+						},
+						$categories
+					)
+				),
+				// The block script compares this with the country it asked for, since the customer's address may not have reached the server yet.
+				'country'    => WC()->customer ? WC()->customer->get_billing_country() : '',
+			)
+		);
 	}
 
 	/**
@@ -110,15 +159,15 @@ class AJAX {
 		}
 
 		$payment_id = $result['orderId'] ?? null;
-		$order->update_meta_data( 'ledyer_payments_payment_id', $payment_id );
-		$order->save();
-
-		$context = array(
+		$context    = array(
 			'function'   => __FUNCTION__,
 			'order_id'   => $order_id,
 			'order_key'  => $order_key,
 			'payment_id' => $payment_id,
 		);
+
+		// If this fails, the request holding the lock is confirming the order, which saves the payment ID itself.
+		Ledyer_Payments()->gateway()->save_payment_id( $order_id, $payment_id, $context );
 		Ledyer_Payments()->logger()->debug( '[AJAX]: Successfully placed order with Ledyer, sending redirect URL to: ' . $redirect_to, $context );
 
 		wp_send_json_success( array( 'location' => $redirect_to ) );
