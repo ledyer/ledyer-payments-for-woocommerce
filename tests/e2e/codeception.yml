@@ -1,0 +1,32 @@
+namespace: Tests
+support_namespace: Support
+paths:
+  tests: .
+  output: _output
+  data: Support/Data
+  support: Support
+  envs: _envs
+actor_suffix: Tester
+params:
+  - .env
+extensions:
+  enabled:
+    - lucatume\WPBrowser\Extension\MysqlServerController
+    - lucatume\WPBrowser\Extension\ChromeDriverController
+    - lucatume\WPBrowser\Extension\BuiltInServerController
+  config:
+    lucatume\WPBrowser\Extension\MysqlServerController:
+      port: "%MYSQL_PORT%"
+      database: wordpress
+      user: root
+      password: password
+    lucatume\WPBrowser\Extension\ChromeDriverController:
+      port: "%CHROMEDRIVER_PORT%"
+    lucatume\WPBrowser\Extension\BuiltInServerController:
+      workers: 12
+      port: "%BUILTIN_SERVER_PORT%"
+      docroot: "%WORDPRESS_ROOT_DIR%"
+  commands:
+    - lucatume\WPBrowser\Command\DbExport
+    - lucatume\WPBrowser\Command\DevStop
+    - lucatume\WPBrowser\Command\ChromedriverUpdate

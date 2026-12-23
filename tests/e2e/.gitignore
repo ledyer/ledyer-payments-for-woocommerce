@@ -1,0 +1,8 @@
+.env
+/vendor/
+/_output/
+/_wordpress/
+/_plugins/
+/_themes/
+/Support/_generated/
+/Support/Data/dump.sql
