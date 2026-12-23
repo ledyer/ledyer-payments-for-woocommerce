@@ -33,14 +33,20 @@ test leaves a screenshot and the page's HTML in `_output/`. The plugin's own log
 
 - A purchase with prices including VAT, with VAT added at checkout, and with four VAT rates.
   Each checks the order total, then asks Ledyer's API for the payment status and checks that
-  the WooCommerce order status matches it.
+  the WooCommerce order status fits it.
 - Placing an order without a company number is stopped, and no order is created.
 
-Not covered: the checkout block, payments awaiting a signatory, and Ledyer's callbacks, which
+Not covered: the BankID step, the checkout block, payments awaiting a signatory, and Ledyer's callbacks, which
 cannot reach a local site. The order is confirmed on the thank you page instead.
 
 ## Good to know
 
 - The buyer is in `Support/Traits/CanDriveCheckout.php`. Ledyer's sandbox has to approve the company.
+- The plugin asks Ledyer for security level 200, where the popup wants a real BankID.
+  `mu-plugins/security-level.php` lowers it to 100 in the test store only.
+- An order may stay on hold although Ledyer says `paymentConfirmed`: Ledyer confirms just after
+  the thank you page has asked, and the callback that would update the order cannot arrive.
+- `test:setup` starts the servers with `dev:start`. When `codecept run` starts the PHP server itself,
+  nothing reads the server's log output, and page loads hang once that buffer is full.
 - The tests expect the sandbox merchant to offer an invoice as its only payment category.
 - This folder has its own `composer.json`, since the test tools need PHP 8.2 and the plugin pins 7.4.

@@ -43,7 +43,8 @@
             "@php scripts/seed.php",
             "vendor/bin/codecept wp:db:export _wordpress Support/Data/dump.sql",
             "vendor/bin/codecept chromedriver:update",
-            "vendor/bin/codecept build"
+            "vendor/bin/codecept build",
+            "vendor/bin/codecept dev:start"
         ],
         "test:stop": "vendor/bin/codecept dev:stop",
         "test:e2e": [

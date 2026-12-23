@@ -28,5 +28,6 @@ extensions:
       docroot: "%WORDPRESS_ROOT_DIR%"
   commands:
     - lucatume\WPBrowser\Command\DbExport
+    - lucatume\WPBrowser\Command\DevStart
     - lucatume\WPBrowser\Command\DevStop
     - lucatume\WPBrowser\Command\ChromedriverUpdate

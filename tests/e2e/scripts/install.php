@@ -28,7 +28,7 @@ foreach ([ 'LEDYER_TEST_CLIENT_ID', 'LEDYER_TEST_CLIENT_SECRET' ] as $key) {
     }
 }
 
-// Checked here, since with refused credentials the checkout just hangs until Chrome times out.
+// Checked here, since with refused credentials every test would fail without saying why.
 try {
     LedyerApi::authorization();
 } catch (RuntimeException $e) {
