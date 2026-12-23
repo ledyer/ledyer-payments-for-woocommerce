@@ -1,0 +1,56 @@
+{
+    "name": "krokedil/ledyer-payments-for-woocommerce-e2e",
+    "description": "End-to-end tests for Ledyer Payments for WooCommerce. Kept apart from the plugin's own composer.json, which pins PHP 7.4.",
+    "type": "project",
+    "license": "GPL-3.0-or-later",
+    "require": {
+        "php": ">=8.2",
+        "composer/installers": "^2.0",
+        "lucatume/wp-browser": "^4.5",
+        "wpackagist-plugin/woocommerce": "^11.0",
+        "wpackagist-theme/storefront": "^4.6"
+    },
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://wpackagist.org",
+            "only": [ "wpackagist-plugin/*", "wpackagist-theme/*" ]
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "Tests\\": ""
+        }
+    },
+    "config": {
+        "platform": {
+            "php": "8.2"
+        },
+        "allow-plugins": {
+            "composer/installers": true
+        },
+        "process-timeout": 0
+    },
+    "extra": {
+        "installer-paths": {
+            "_plugins/{$name}/": [ "type:wordpress-plugin" ],
+            "_themes/{$name}/": [ "type:wordpress-theme" ]
+        }
+    },
+    "scripts": {
+        "test:setup": [
+            "@php scripts/install.php",
+            "@php scripts/seed.php",
+            "vendor/bin/codecept wp:db:export _wordpress Support/Data/dump.sql",
+            "vendor/bin/codecept chromedriver:update",
+            "vendor/bin/codecept build",
+            "vendor/bin/codecept dev:start"
+        ],
+        "test:stop": "vendor/bin/codecept dev:stop",
+        "test:e2e": [
+            "@test:stop",
+            "@test:setup",
+            "vendor/bin/codecept run EndToEnd --steps"
+        ]
+    }
+}
