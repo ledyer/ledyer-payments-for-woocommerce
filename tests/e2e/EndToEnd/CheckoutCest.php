@@ -38,7 +38,7 @@ class CheckoutCest
         $I->clickPlaceOrder();
 
         $I->waitForText('Please enter a company number.', 10, '#ledyer_payments-error-notice');
-        $I->dontSeeInDatabase('wp_wc_orders', [ 'type' => 'shop_order' ]);
+        $I->dontSeeInDatabase($I->grabPrefixedTableNameFor('wc_orders'), [ 'type' => 'shop_order' ]);
     }
 
     protected function provide_purchases(): array

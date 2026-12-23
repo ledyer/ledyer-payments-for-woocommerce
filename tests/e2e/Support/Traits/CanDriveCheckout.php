@@ -53,7 +53,16 @@ trait CanDriveCheckout
         }
 
         // The address updates the checkout, which renders the payment fields anew.
-        $this->executeJS("jQuery(document.body).trigger('update_checkout');");
+        // WooCommerce starts the update from a timer, so wait for its own event first.
+        $this->executeJS(
+            <<<'JS'
+            window.e2eCheckoutUpdated = false;
+            jQuery(document.body)
+                .one('updated_checkout', () => { window.e2eCheckoutUpdated = true; })
+                .trigger('update_checkout');
+            JS
+        );
+        $this->waitForJS('return window.e2eCheckoutUpdated === true;', 30);
         $this->waitForCheckoutToSettle();
         $this->fillField('#billing_company_number', $companyNumber ?? $this->companyNumber);
     }

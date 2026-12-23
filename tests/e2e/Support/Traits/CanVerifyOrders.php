@@ -32,7 +32,7 @@ trait CanVerifyOrders
     public function seePaymentAcceptedByLedyer(int $orderId): void
     {
         $ledyerOrderId = (string) $this->grabFromDatabase(
-            'wp_wc_orders_meta',
+            $this->grabPrefixedTableNameFor('wc_orders_meta'),
             'meta_value',
             [ 'order_id' => $orderId, 'meta_key' => '_wc_ledyer_order_id' ]
         );
@@ -49,6 +49,6 @@ trait CanVerifyOrders
 
     private function grabOrderColumn(int $orderId, string $column): string
     {
-        return (string) $this->grabFromDatabase('wp_wc_orders', $column, [ 'id' => $orderId ]);
+        return (string) $this->grabFromDatabase($this->grabPrefixedTableNameFor('wc_orders'), $column, [ 'id' => $orderId ]);
     }
 }

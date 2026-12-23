@@ -21,9 +21,9 @@ trait CanSetUpStore
             $product  = TestProducts::PRODUCTS[$sku];
             $taxClass = "vat-{$product['vat']}";
 
-            $this->haveInDatabase('wp_wc_tax_rate_classes', [ 'name' => "VAT {$product['vat']}", 'slug' => $taxClass ]);
+            $this->haveInDatabase($this->grabPrefixedTableNameFor('wc_tax_rate_classes'), [ 'name' => "VAT {$product['vat']}", 'slug' => $taxClass ]);
             $this->haveInDatabase(
-                'wp_woocommerce_tax_rates',
+                $this->grabPrefixedTableNameFor('woocommerce_tax_rates'),
                 [
                     'tax_rate_country'  => '',
                     'tax_rate_state'    => '',

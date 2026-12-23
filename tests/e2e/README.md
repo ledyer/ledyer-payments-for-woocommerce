@@ -6,9 +6,10 @@ and MySQL, so your development site is never touched.
 
 ## Setup
 
-You need PHP 8.0+, Composer and Chrome.
+You need PHP 8.2+, Composer and Chrome. From the plugin's root folder:
 
 ```bash
+composer install       # the plugin's own dependencies, which it does not load without
 cd tests/e2e
 composer install
 cp .env.example .env   # then fill in the Ledyer sandbox client ID and secret
@@ -42,4 +43,4 @@ cannot reach a local site. The order is confirmed on the thank you page instead.
 
 - The buyer is in `Support/Traits/CanDriveCheckout.php`. Ledyer's sandbox has to approve the company.
 - The tests expect the sandbox merchant to offer an invoice as its only payment category.
-- This folder has its own `composer.json`, since wp-browser needs PHP 8.0 and the plugin pins 7.4.
+- This folder has its own `composer.json`, since the test tools need PHP 8.2 and the plugin pins 7.4.
